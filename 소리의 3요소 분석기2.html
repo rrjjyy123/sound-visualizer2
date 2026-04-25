@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🎵 붐웨커 특화 소리의 3요소 분석기 </title>
+  <style>
+    body {
+      font-family: 'Pretendard', sans-serif;
+      text-align: center;
+      background: #121216;
+      color: #e0e0e0;
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 { color: #00ffcc; text-shadow: 0 0 10px rgba(0, 255, 204, 0.5); }
+    h2 { color: #a29bfe; margin-top: 30px; }
+
+    .dashboard {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 15px;
+      margin-top: 20px;
+    }
+
+    canvas {
+      background: #08080a;
+      border: 2px solid #333;
+      border-radius: 12px;
+      box-shadow: 0 0 20px rgba(0, 255, 204, 0.15);
+      width: 100%;
+      max-width: 700px;
+    }
+
+    .canvas-title {
+      font-size: 0.9rem;
+      color: #888;
+      margin-bottom: -10px;
+      text-align: left;
+      width: 100%;
+      max-width: 700px;
+    }
+
+    /* 튜너 게이지 */
+    .tuner-wrapper {
+      width: 100%;
+      max-width: 500px;
+      margin: 20px auto 10px auto;
+      padding: 15px;
+      background: #1a1a24;
+      border-radius: 12px;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+    }
+
+    .gauge-container {
+      position: relative;
+      width: 100%;
+      height: 24px;
+      background: linear-gradient(90deg,
+        rgba(255,50,50,0.9) 0%,
+        rgba(255,180,50,0.9) 30%,
+        rgba(50,255,50,0.9) 48%,
+        rgba(50,255,50,0.9) 52%,
+        rgba(255,180,50,0.9) 70%,
+        rgba(255,50,50,0.9) 100%
+      );
+      border-radius: 12px;
+      margin-top: 10px;
+      overflow: hidden;
+    }
+
+    .gauge-center {
+      position: absolute;
+      left: 50%; top: 0; bottom: 0;
+      width: 2px; background: white; z-index: 1;
+      opacity: 0.7;
+    }
+
+    .gauge-needle {
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 6px;
+      background: #ffffff;
+      border: 2px solid #000;
+      transform: translateX(-50%);
+      border-radius: 3px;
+      z-index: 2;
+    }
+
+    /* 눈금 */
+    .gauge-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: #555;
+      padding: 2px 2px 0;
+    }
+    .gauge-ticks span:nth-child(3) { color: #00ffcc; }
+
+    /* 신호 강도 바 */
+    .clarity-row {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: #666;
+    }
+    .clarity-track {
+      flex: 1;
+      background: #2a2a3a;
+      border-radius: 4px;
+      height: 8px;
+      overflow: hidden;
+    }
+    #signal-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 4px;
+      transition: width 0.1s, background-color 0.2s;
+      background-color: #555;
+    }
+
+    /* 정보 패널 */
+    .info-panel {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-top: 15px;
+    }
+
+    .info-box {
+      background: #252535;
+      padding: 15px 25px;
+      border-radius: 10px;
+      min-width: 120px;
+      border: 1px solid #444;
+      font-size: 1.2rem;
+    }
+
+    .highlight-note { color: #00ffcc; font-size: 1.8rem; font-weight: bold; text-shadow: 0 0 10px rgba(0,255,204,0.5);}
+    .highlight-freq { color: #a29bfe; font-size: 1.5rem; font-weight: bold; }
+
+    button {
+      background: #a29bfe;
+      color: #121216;
+      border: none;
+      padding: 8px 16px;
+      font-size: 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: background 0.2s;
+    }
+    button:hover { background: #8c82f8; }
+    #toggle-btn { background: #ff7675; color: white; margin-top: 25px; font-size: 1.1rem; padding: 10px 24px;}
+    #toggle-btn.active { background: #00b894; }
+
+    /* 건반 */
+    #keyboard-container {
+      margin: 20px auto;
+      display: flex;
+      justify-content: center;
+      position: relative;
+      height: 140px;
+      width: fit-content;
+    }
+
+    .white-key, .black-key {
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      position: relative;
+      transition: all 0.1s;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 10px;
+      font-weight: bold;
+      border-radius: 0 0 6px 6px;
+    }
+
+    .white-key {
+      background: #fff;
+      color: #333;
+      width: 45px;
+      height: 140px;
+      z-index: 1;
+      border: 1px solid #ccc;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    }
+
+    .black-key {
+      background: #222;
+      color: #ccc;
+      width: 30px;
+      height: 90px;
+      z-index: 2;
+      position: absolute;
+      top: 0;
+      border: 1px solid #000;
+      font-size: 0.8rem;
+    }
+
+    .white-key:active, .white-key.active { background: #00ffcc; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); transform: translateY(2px);}
+    .black-key:active, .black-key.active { background: #a29bfe; color: #fff; box-shadow: inset 0 0 10px rgba(0,0,0,0.8); transform: translateY(2px);}
+  </style>
+</head>
+<body>
+  <h1>🎵 소리의 3요소 분석기 </h1>
+
+  <div class="dashboard">
+    <div class="canvas-title">🌊 파형 (진폭 = 소리의 크기)</div>
+    <canvas id="waveform" width="700" height="150"></canvas>
+
+    <div class="canvas-title">🌈 스펙트럼 (배음 구조 = 소리의 맵시/음색) & 메인 주파수</div>
+    <canvas id="spectrum" width="700" height="120"></canvas>
+  </div>
+
+  <div class="tuner-wrapper">
+    <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
+      <span>♭ 낮음 (-50)</span>
+      <span id="tuning-text" style="font-weight: bold; color: #00ffcc;">대기 중...</span>
+      <span>♯ 높음 (+50)</span>
+    </div>
+    <div class="gauge-container">
+      <div class="gauge-center"></div>
+      <div class="gauge-needle" id="gauge-needle" style="left:50%"></div>
+    </div>
+    <div class="gauge-ticks">
+      <span>-50</span><span>-25</span><span>0</span><span>+25</span><span>+50</span>
+    </div>
+    <div class="clarity-row">
+      <span>신호 강도</span>
+      <div class="clarity-track">
+        <div id="signal-fill"></div>
+      </div>
+      <span id="signal-pct" style="min-width:32px; text-align:right;">0%</span>
+    </div>
+  </div>
+
+  <div class="info-panel">
+    <div class="info-box">
+      음 이름 (Pitch)<br>
+      <span class="highlight-note" id="note-display">--</span>
+    </div>
+    <div class="info-box">
+      진동수 (Frequency)<br>
+      <span class="highlight-freq" id="frequency-display">-- Hz</span>
+    </div>
+  </div>
+
+  <button id="toggle-btn" class="active">▶ 마이크 켜기 / 시작</button>
+
+  <h2>🎹 실시간 연동 건반</h2>
+  <div>
+    <button onclick="changeOctave(-1)">◀ 낮게</button>
+    <span id="current-octave" style="margin: 0 15px; font-weight: bold;">옥타브: 4</span>
+    <button onclick="changeOctave(1)">높게 ▶</button>
+  </div>
+  <div id="keyboard-container"></div>
+
+  <script>
+    // ===== DOM 참조 =====
+    const waveCanvas = document.getElementById("waveform");
+    const waveCtx    = waveCanvas.getContext("2d");
+    const specCanvas = document.getElementById("spectrum");
+    const specCtx    = specCanvas.getContext("2d");
+
+    const freqDisplay = document.getElementById("frequency-display");
+    const noteDisplay = document.getElementById("note-display");
+    const toggleBtn   = document.getElementById("toggle-btn");
+    const gaugeNeedle = document.getElementById("gauge-needle");
+    const tuningText  = document.getElementById("tuning-text");
+    const signalFill  = document.getElementById("signal-fill");
+    const signalPct   = document.getElementById("signal-pct");
+
+    // ===== 설정값 (소리의 3요소 분석기.html 기준) =====
+    const HOLD_TIME        = 3000;
+    const ENERGY_THRESHOLD = 10;   // getRMS 기준, 원본과 동일
+
+    let isRunning = false;
+    let audioCtx, analyser;
+    let dataArray, freqArray, timeDomainLength, freqBinCount;
+
+    let lastDetectedTime = 0;
+    let lastDetectedFreq = 0;
+    let lastDetectedNote = null;
+
+    // EMA: needle 부드러운 이동 (UI 전용)
+    let needleEMA = 0;
+
+    // 건반
+    let currentOctave = 4;
+    const keyOffsets = { "C":0,"C♯":1,"D":2,"D♯":3,"E":4,"F":5,"F♯":6,"G":7,"G♯":8,"A":9,"A♯":10,"B":11 };
+    let keysDOM = {};
+
+    // ===== 버튼 이벤트 =====
+    toggleBtn.addEventListener("click", () => {
+      if (!audioCtx) {
+        initAudio();
+      } else {
+        isRunning = !isRunning;
+        if (isRunning) { audioCtx.resume(); draw(); }
+        else audioCtx.suspend();
+      }
+      toggleBtn.innerText = isRunning ? "⏸ 멈춤" : "▶ 마이크 켜기 / 시작";
+      toggleBtn.className = isRunning ? "" : "active";
+    });
+
+    // ===== 오디오 초기화 =====
+    function initAudio() {
+      navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then(stream => {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioCtx.createMediaStreamSource(stream);
+        analyser = audioCtx.createAnalyser();
+
+        // ★ 원본(분析기.html)과 동일한 설정
+        analyser.fftSize = 4096;
+        timeDomainLength = analyser.fftSize;           // 4096 (시간 영역)
+        freqBinCount     = analyser.frequencyBinCount; // 2048 (주파수 영역)
+        dataArray = new Uint8Array(timeDomainLength);
+        freqArray = new Uint8Array(freqBinCount);
+
+        source.connect(analyser);
+
+        isRunning = true;
+        toggleBtn.innerText = "⏸ 멈춤";
+        toggleBtn.className = "";
+        draw();
+      }).catch(() => {
+        alert('마이크 접근이 거부되었어요. 권한을 허용해 주세요!');
+      });
+    }
+
+    // ===== RMS 에너지 계산 (원본과 동일) =====
+    function getRMS(data) {
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = (data[i] - 128) / 128;
+        sum += v * v;
+      }
+      return Math.sqrt(sum / data.length) * 100;
+    }
+
+    // ===== HPS + Sub-Harmonic 보정 (원본과 동일) =====
+    function hpsFrequency(freqArr, sampleRate, fftSize) {
+      const len = freqArr.length;
+      const spec = new Float32Array(len);
+      for (let i = 0; i < len; i++) spec[i] = freqArr[i];
+
+      // 1) Normalised HPS (geometric mean)
+      const maxHarm = 4;
+      const hpsSpec = new Float32Array(len);
+      for (let i = 0; i < len; i++) {
+        let prod = spec[i];
+        let validHarm = 1;
+        for (let h = 2; h <= maxHarm; h++) {
+          const idx = Math.floor(i * h);
+          if (idx < len) { prod *= spec[idx]; validHarm++; }
+          else break;
+        }
+        hpsSpec[i] = Math.pow(prod, 1 / validHarm);
+      }
+
+      // 2) 피크 찾기 (80Hz 이상)
+      let maxVal = 0, maxIdx = 0;
+      const binSize = sampleRate / fftSize;
+      const minBin = Math.floor(80 / binSize);
+      for (let i = minBin; i < len; i++) {
+        if (hpsSpec[i] > maxVal) { maxVal = hpsSpec[i]; maxIdx = i; }
+      }
+
+      // 3) Parabolic interpolation (sub-bin 정밀도)
+      let interpolatedIdx = maxIdx;
+      if (maxIdx > 0 && maxIdx < len - 1) {
+        const alpha = hpsSpec[maxIdx + 1] - hpsSpec[maxIdx - 1];
+        const beta  = 2 * (2 * hpsSpec[maxIdx] - hpsSpec[maxIdx - 1] - hpsSpec[maxIdx + 1]);
+        if (beta !== 0) interpolatedIdx = maxIdx + alpha / beta;
+      }
+
+      // 4) Sub-harmonic 보정: 2배 bin이 더 강하면 fundamental을 올려줌
+      const idx1 = Math.floor(interpolatedIdx);
+      const idx2 = idx1 * 2;
+      if (idx2 < len && spec[idx2] > spec[idx1] * 1.3) {
+        interpolatedIdx = interpolatedIdx * 2;
+      }
+
+      return interpolatedIdx * sampleRate / fftSize;
+    }
+
+    // ===== 주파수 → 음이름 & 센트 (원본과 동일) =====
+    function freqToNote(freq) {
+      const noteNames = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+      const noteNum = 12 * Math.log2(freq / 440) + 69;
+      const rounded = Math.round(noteNum);
+      const noteName = noteNames[((rounded % 12) + 12) % 12];
+      const octave = Math.floor(rounded / 12) - 1;
+      const cent = Math.floor((noteNum - rounded) * 100);
+      return { name: noteName + octave, cent, baseName: noteName };
+    }
+
+    // ===== 건반 =====
+    function playFreq(freq) {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.1;
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 1);
+    }
+
+    function drawKeyboard(octave) {
+      const container = document.getElementById("keyboard-container");
+      container.innerHTML = "";
+      keysDOM = {};
+      document.getElementById("current-octave").innerText = `옥타브: ${octave}`;
+
+      const whiteNotes = ["C","D","E","F","G","A","B"];
+      const blackNotes = ["C♯","D♯","","F♯","G♯","A♯",""];
+
+      whiteNotes.forEach((note, i) => {
+        const fullNote = note + octave;
+        const midi = 12 * (octave + 1) + keyOffsets[note];
+        const freq = 440 * Math.pow(2, (midi - 69) / 12);
+        const key = document.createElement("div");
+        key.className = "white-key";
+        key.innerHTML = `<div>${note}<br><span style="font-size:10px;font-weight:normal">${freq.toFixed(0)}</span></div>`;
+        key.onmousedown = () => playFreq(freq);
+        container.appendChild(key);
+        keysDOM[fullNote] = key;
+
+        const black = blackNotes[i];
+        if (black) {
+          const fullBlackNote = black + octave;
+          const blackMidi = 12 * (octave + 1) + keyOffsets[black];
+          const blackFreq = 440 * Math.pow(2, (blackMidi - 69) / 12);
+          const blackKey = document.createElement("div");
+          blackKey.className = "black-key";
+          blackKey.style.left = `${i * 45 + 30}px`;
+          blackKey.innerHTML = `${black}`;
+          blackKey.onmousedown = () => playFreq(blackFreq);
+          container.appendChild(blackKey);
+          keysDOM[fullBlackNote] = blackKey;
+        }
+      });
+    }
+
+    function changeOctave(change) {
+      currentOctave = Math.min(7, Math.max(1, currentOctave + change));
+      drawKeyboard(currentOctave);
+    }
+    drawKeyboard(currentOctave);
+
+    // ===== 메인 렌더 루프 =====
+    function draw() {
+      if (!isRunning) return;
+      requestAnimationFrame(draw);
+
+      const w1 = waveCanvas.width, h1 = waveCanvas.height;
+      const w2 = specCanvas.width, h2 = specCanvas.height;
+
+      // 1. 파형 그리기
+      analyser.getByteTimeDomainData(dataArray);
+      waveCtx.fillStyle = "#08080a";
+      waveCtx.fillRect(0, 0, w1, h1);
+      waveCtx.lineWidth = 3;
+      waveCtx.strokeStyle = "#00ffcc";
+      waveCtx.shadowBlur = 10;
+      waveCtx.shadowColor = "#00ffcc";
+      waveCtx.beginPath();
+      const sw = w1 / timeDomainLength;
+      let wx = 0;
+      for (let i = 0; i < timeDomainLength; i++) {
+        const y = (dataArray[i] / 128.0) * h1 / 2;
+        i === 0 ? waveCtx.moveTo(wx, y) : waveCtx.lineTo(wx, y);
+        wx += sw;
+      }
+      waveCtx.lineTo(w1, h1 / 2);
+      waveCtx.stroke();
+      waveCtx.shadowBlur = 0;
+
+      // 2. 피치 분석 (원본과 동일한 로직)
+      const energy = getRMS(dataArray);
+      let showFreq = false;
+
+      Object.values(keysDOM).forEach(k => k.classList.remove('active'));
+
+      if (energy > ENERGY_THRESHOLD) {
+        analyser.getByteFrequencyData(freqArray);
+        const freq = hpsFrequency(freqArray, audioCtx.sampleRate, analyser.fftSize);
+        if (freq > 0 && freq < 2000) {
+          lastDetectedTime = Date.now();
+          lastDetectedFreq = freq;
+          lastDetectedNote = freqToNote(freq);
+          showFreq = true;
+        }
+      } else if (Date.now() - lastDetectedTime < HOLD_TIME) {
+        showFreq = true;
+      }
+
+      // 3. 스펙트럼 그리기
+      analyser.getByteFrequencyData(freqArray);
+      specCtx.fillStyle = "#08080a";
+      specCtx.fillRect(0, 0, w2, h2);
+
+      const numBars = Math.floor(freqBinCount / 4);
+      const bw = w2 / numBars;
+      let bx = 0;
+      for (let i = 0; i < numBars; i++) {
+        const bh = freqArray[i] * (h2 / 255);
+        specCtx.fillStyle = `hsl(${i * 2}, 100%, 60%)`;
+        specCtx.fillRect(bx, h2 - bh, Math.max(1, bw - 0.5), bh);
+        bx += bw;
+      }
+
+      // 4. 스펙트럼 위 주파수 하이라이트
+      if (showFreq && lastDetectedFreq > 0) {
+        const binSize = audioCtx.sampleRate / analyser.fftSize;
+        const tBin = Math.round(lastDetectedFreq / binSize);
+        if (tBin > 0 && tBin < numBars) {
+          const tx = tBin * bw;
+          let th = freqArray[tBin] * (h2 / 255);
+          if (th < 20) th = 20;
+
+          specCtx.fillStyle = "#ffffff";
+          specCtx.fillRect(tx, h2 - th, Math.max(1, bw - 0.5), th);
+
+          let textX = Math.max(28, Math.min(w2 - 28, tx + bw / 2));
+          let textY = h2 - th - 8;
+          if (textY < 16) textY = h2 - th + 18;
+
+          const label = `${lastDetectedFreq.toFixed(1)}Hz`;
+          specCtx.font = "bold 13px sans-serif";
+          const tw = specCtx.measureText(label).width;
+          specCtx.fillStyle = "rgba(0,0,0,0.65)";
+          specCtx.fillRect(textX - tw / 2 - 4, textY - 13, tw + 8, 16);
+          specCtx.fillStyle = "#ffffff";
+          specCtx.textAlign = "center";
+          specCtx.fillText(label, textX, textY);
+        }
+      }
+
+      // 5. UI 업데이트
+      if (showFreq && lastDetectedFreq > 0 && lastDetectedNote) {
+        freqDisplay.innerText = `${lastDetectedFreq.toFixed(1)} Hz`;
+        noteDisplay.innerText = lastDetectedNote.name;
+
+        if (keysDOM[lastDetectedNote.name]) {
+          keysDOM[lastDetectedNote.name].classList.add('active');
+        }
+
+        const cent = lastDetectedNote.cent;
+
+        // EMA로 needle 부드럽게 이동
+        needleEMA = needleEMA * 0.65 + cent * 0.35;
+        const needlePos = Math.max(0, Math.min(100, 50 + needleEMA));
+        gaugeNeedle.style.left = `${needlePos}%`;
+
+        if (Math.abs(cent) <= 5) {
+          tuningText.innerText = `정확! (${cent >= 0 ? '+' : ''}${cent} c)`;
+          tuningText.style.color = "#00ffcc";
+          gaugeNeedle.style.backgroundColor = "#00ffcc";
+        } else if (Math.abs(cent) <= 15) {
+          tuningText.innerText = `${cent > 0 ? '약간 높음' : '약간 낮음'} (${cent >= 0 ? '+' : ''}${cent} c)`;
+          tuningText.style.color = "#fdcb6e";
+          gaugeNeedle.style.backgroundColor = "#fdcb6e";
+        } else {
+          tuningText.innerText = `${cent > 0 ? '높음' : '낮음'} (${cent >= 0 ? '+' : ''}${cent} c)`;
+          tuningText.style.color = "#ff7675";
+          gaugeNeedle.style.backgroundColor = "#ff7675";
+        }
+
+        // 신호 강도 바 (energy를 0~30 범위로 정규화)
+        const sigPct = Math.min(100, Math.round((energy / 30) * 100));
+        signalFill.style.width = `${sigPct}%`;
+        signalFill.style.backgroundColor = sigPct >= 60 ? "#00ffcc" : sigPct >= 30 ? "#fdcb6e" : "#ff7675";
+        signalPct.innerText = `${sigPct}%`;
+
+      } else {
+        freqDisplay.innerText = "-- Hz";
+        noteDisplay.innerText = "--";
+        tuningText.innerText = "대기 중...";
+        tuningText.style.color = "#888";
+        gaugeNeedle.style.left = "50%";
+        gaugeNeedle.style.backgroundColor = "#ffffff";
+        needleEMA = 0;
+        signalFill.style.width = "0%";
+        signalPct.innerText = "0%";
+      }
+    }
+  </script>
+</body>
+</html>
